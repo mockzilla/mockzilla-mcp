@@ -190,9 +190,10 @@ function stripHtmlHeader(markdown) {
   }
 }
 
-// Nav order from mkdocs.yml, then any page the nav left out.
+// Nav order from mkdocs.yml, then any page the nav left out. 2.12.0 and later have no mkdocs.yml, so pages sort by path.
 async function navFiles(root) {
-  const lines = (await readFile(path.join(root, "mkdocs.yml"), "utf8")).split("\n");
+  const mkdocs = await readFile(path.join(root, "mkdocs.yml"), "utf8").catch(() => "");
+  const lines = mkdocs.split("\n");
   const start = lines.findIndex((l) => l.startsWith("nav:"));
   const titles = new Map();
   for (const line of lines.slice(start + 1)) {
