@@ -24,6 +24,8 @@ const ENGINE_SITE = "https://mockzilla.github.io/mockzilla";
 // index.md only includes the repo README, and api/index.md is a placeholder page.
 const ENGINE_SKIP = new Set(["index.md", "api/index.md"]);
 // fake-list.md opens straight into its list, so there is no sentence to take a summary from.
+// Pages with no H1 and no nav entry would get their file name as a title.
+const ENGINE_TITLES = { "fake-list.md": "Fake Functions" };
 const ENGINE_SUMMARIES = { "fake-list.md": "Every fake function a context can use to generate a value, such as fake:address.city." };
 
 const CODEGEN_CATEGORY = {
@@ -128,11 +130,11 @@ async function engineTopics(root) {
     const page = file.replace(/\.md$/, "");
     let markdown = await inlineSnippets(await readFile(path.join(root, "docs", file), "utf8"), root);
     const title = markdown.match(/^#\s+(.+?)\s*$/m)?.[1];
-    if (!title) markdown = `# ${navTitle ?? page}\n\n${markdown.trimStart()}`;
+    if (!title) markdown = `# ${ENGINE_TITLES[file] ?? navTitle ?? page}\n\n${markdown.trimStart()}`;
     topics.push({
       id: `${ENGINE_CATEGORY.slug}/${page}`,
       category: ENGINE_CATEGORY.slug,
-      title: title ?? navTitle ?? page,
+      title: title ?? ENGINE_TITLES[file] ?? navTitle ?? page,
       summary: ENGINE_SUMMARIES[file] ?? summaryOf(markdown),
       url: `${ENGINE_SITE}/${page}/`,
       markdown,
