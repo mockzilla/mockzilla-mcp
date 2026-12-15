@@ -201,7 +201,7 @@ These tools are always available and never leave the user's machine.
 ### Local mocking
 
 - **`serve_locally`**
-  Start a portable mock server on a free port. Accepts a spec file, directory, or public `https` URL. Returns `{url, port, pid, services}`. For a single spec, `latency`, `errors`, `mount` and `context` add delay, inject error responses, change the mount path, or set replacement values. `allow_private_upstreams` lets the server proxy to loopback and private upstream addresses, which CLI 2.12.0 and later refuse by default. Set it only after the user agrees, because the server listens on all interfaces.
+  Start a portable mock server on a free port. Accepts a spec file, directory, or public `https` URL. Returns `{url, port, pid, services}`. For a single spec, `latency`, `errors`, `mount` and `context` add delay, inject error responses, change the mount path, or set replacement values.
 
 - **`stop_locally`**
   Stop a server started by `serve_locally`.
