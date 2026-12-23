@@ -74,6 +74,12 @@ jobs:
         if: steps.npm.outputs.published == 'false'
         run: make build DOCS_BUNDLE_CMD="aws s3 cp s3://mz-prod-docs-assets/export/mcp.json -"
 
+      - name: Compare the CLI checksums with the pinned release
+        if: steps.npm.outputs.published == 'false'
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: make checksums
+
       # The CLI-backed smokes skip on a runner with no mockzilla; the rest run.
       - name: Smoke
         if: steps.npm.outputs.published == 'false'

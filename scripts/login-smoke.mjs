@@ -20,11 +20,39 @@ await writeFile(
 );
 
 try {
+  await foreignAddresses();
+  await redirectedToken();
   await loginFlow();
   await staticToken();
   console.log("login-smoke: ok");
 } finally {
   fake.server.close();
+}
+
+// localhost reaches the same fake server, and is another origin than 127.0.0.1.
+async function foreignAddresses() {
+  const bridge = startBridge({});
+  await bridge.call("initialize", { protocolVersion: "2025-06-18" });
+  for (const key of ["issuer", "authorization_endpoint", "token_endpoint", "revocation_endpoint"]) {
+    fake.state.foreign = key;
+    const res = await bridge.call("tools/call", { name: "login", arguments: {} });
+    check(res.result.isError && /Login stopped/.test(res.result.content[0].text), `login refuses a foreign ${key}`);
+  }
+  fake.state.foreign = "";
+  bridge.stop();
+}
+
+async function redirectedToken() {
+  const bridge = startBridge({});
+  await bridge.call("initialize", { protocolVersion: "2025-06-18" });
+  fake.state.redirect = true;
+  const started = parse(await bridge.call("tools/call", { name: "login", arguments: {} }));
+  const authorize = await fetch(started.url, { redirect: "manual" });
+  const landing = await fetch(authorize.headers.get("location"));
+  check(landing.status === 500, "a redirected token request fails the login");
+  check(!fake.state.leaked, "the login code does not follow a redirect");
+  fake.state.redirect = false;
+  bridge.stop();
 }
 
 async function loginFlow() {
@@ -163,7 +191,7 @@ function withTimeout(promise, what) {
 }
 
 async function startFakeServer() {
-  const state = { access: "", refresh: "", challenge: "", refreshes: 0, revoked: [], counter: 0 };
+  const state = { access: "", refresh: "", challenge: "", refreshes: 0, revoked: [], counter: 0, foreign: "", redirect: false, leaked: "" };
   const server = http.createServer(async (req, res) => {
     const url = new URL(req.url, base);
     const body = await new Promise((resolve) => {
@@ -176,6 +204,7 @@ async function startFakeServer() {
       res.end(JSON.stringify(value));
     };
     const form = new URLSearchParams(body);
+    const at = (key) => (state.foreign === key ? base.replace("127.0.0.1", "localhost") : base);
     const issue = () => {
       state.counter += 1;
       state.access = `access-${state.counter}`;
@@ -184,14 +213,14 @@ async function startFakeServer() {
     };
 
     if (url.pathname === "/.well-known/oauth-protected-resource/mcp") {
-      return json(200, { resource: `${base}/mcp`, authorization_servers: [base] });
+      return json(200, { resource: `${base}/mcp`, authorization_servers: [at("issuer")] });
     }
     if (url.pathname === "/.well-known/oauth-authorization-server") {
       return json(200, {
-        issuer: base,
-        authorization_endpoint: `${base}/authorize`,
-        token_endpoint: `${base}/token`,
-        revocation_endpoint: `${base}/revoke`,
+        issuer: at("issuer"),
+        authorization_endpoint: `${at("authorization_endpoint")}/authorize`,
+        token_endpoint: `${at("token_endpoint")}/token`,
+        revocation_endpoint: `${at("revocation_endpoint")}/revoke`,
       });
     }
     if (url.pathname === "/authorize") {
@@ -207,6 +236,14 @@ async function startFakeServer() {
       back.search = new URLSearchParams({ code: "the-code", state: p.get("state"), iss: base }).toString();
       res.writeHead(302, { Location: back.toString() });
       return res.end();
+    }
+    if (url.pathname === "/token" && state.redirect) {
+      res.writeHead(307, { Location: `${base.replace("127.0.0.1", "localhost")}/elsewhere` });
+      return res.end();
+    }
+    if (url.pathname === "/elsewhere") {
+      state.leaked = body;
+      return issue();
     }
     if (url.pathname === "/token" && form.get("grant_type") === "authorization_code") {
       const verified =
