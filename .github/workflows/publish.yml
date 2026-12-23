@@ -30,7 +30,6 @@ jobs:
           fi
 
       # `make publish` can still ship a version by hand before the release exists.
-      # `make publish` can still ship a version by hand before the release exists.
       - name: Check npm for this version
         id: npm
         run: |
@@ -106,7 +105,6 @@ jobs:
     needs: build
     runs-on: ubuntu-latest
     permissions:
-      contents: read
       id-token: write   # OIDC for npm Trusted Publishing
     steps:
       # Trusted Publishing needs npm 11.5.1, which Node 24 ships.

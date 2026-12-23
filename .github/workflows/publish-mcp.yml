@@ -2,7 +2,7 @@ name: publish-mcp
 
 on:
   # Runs alongside publish.yml, not after it. Both start on the same release and
-  # this one polls npm for up to 10 minutes, which is also what covers npm's
+  # this one polls npm for up to 20 minutes, which is also what covers npm's
   # asynchronous publish: the tarball is accepted before it can be read back.
   release:
     types: [published]
@@ -63,14 +63,14 @@ jobs:
         env:
           VERSION: ${{ steps.pkg.outputs.version }}
         run: |
-          for _ in $(seq 1 40); do
+          for _ in $(seq 1 80); do
             if [ "$(npm view "@mockzilla/mcp@$VERSION" version 2>/dev/null)" = "$VERSION" ]; then
               exit 0
             fi
             echo "@mockzilla/mcp@$VERSION is not on npm yet, checking again in 15s"
             sleep 15
           done
-          echo "@mockzilla/mcp@$VERSION did not appear on npm within 10 minutes" >&2
+          echo "@mockzilla/mcp@$VERSION did not appear on npm within 20 minutes" >&2
           exit 1
 
       - name: Install mcp-publisher
