@@ -2,7 +2,7 @@ name: publish-mcp
 
 on:
   # Runs alongside publish.yml, not after it. Both start on the same release and
-  # this one polls npm for up to 10 minutes, which is also what covers npm's
+  # this one polls npm for up to 20 minutes, which is also what covers npm's
   # asynchronous publish: the tarball is accepted before it can be read back.
   release:
     types: [published]
@@ -16,6 +16,7 @@ jobs:
       id-token: write   # OIDC login to the MCP registry, which grants io.github.mockzilla/*
     env:
       MCP_PUBLISHER_VERSION: v1.8.1
+      MCP_PUBLISHER_SHA256: a06c9096dcb9727c13555b6be26c7effa707b01f06a4c561ba7a3635443cf2cc
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
@@ -62,20 +63,22 @@ jobs:
         env:
           VERSION: ${{ steps.pkg.outputs.version }}
         run: |
-          for _ in $(seq 1 40); do
+          for _ in $(seq 1 80); do
             if [ "$(npm view "@mockzilla/mcp@$VERSION" version 2>/dev/null)" = "$VERSION" ]; then
               exit 0
             fi
             echo "@mockzilla/mcp@$VERSION is not on npm yet, checking again in 15s"
             sleep 15
           done
-          echo "@mockzilla/mcp@$VERSION did not appear on npm within 10 minutes" >&2
+          echo "@mockzilla/mcp@$VERSION did not appear on npm within 20 minutes" >&2
           exit 1
 
       - name: Install mcp-publisher
         if: steps.registry.outputs.published == 'false'
         run: |
-          curl -sfL "https://github.com/modelcontextprotocol/registry/releases/download/${MCP_PUBLISHER_VERSION}/mcp-publisher_linux_amd64.tar.gz" | tar xz mcp-publisher
+          curl -sfL -o mcp-publisher.tar.gz "https://github.com/modelcontextprotocol/registry/releases/download/${MCP_PUBLISHER_VERSION}/mcp-publisher_linux_amd64.tar.gz"
+          echo "${MCP_PUBLISHER_SHA256}  mcp-publisher.tar.gz" | sha256sum --check --strict
+          tar xzf mcp-publisher.tar.gz mcp-publisher
           ./mcp-publisher --version
 
       - if: steps.registry.outputs.published == 'false'

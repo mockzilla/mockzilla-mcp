@@ -8,35 +8,17 @@ env:
   AWS_REGION: eu-central-1
 
 jobs:
-  publish:
+  check:
     runs-on: ubuntu-latest
     permissions:
       contents: read
-      id-token: write   # OIDC twice over: npm Trusted Publishing, and the AWS role that reads the docs bundle
+    outputs:
+      published: ${{ steps.npm.outputs.published }}
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
-      # No registry-url on purpose. It writes an .npmrc with
-      # _authToken=XXXXX-XXXXX-XXXXX-XXXXX, setup-node's dummy when no
-      # NODE_AUTH_TOKEN is set, and npm then publishes with that instead of
-      # OIDC. The registry answers a bad credential with 404, not 403.
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
         with:
           node-version: 22
-
-      # Trusted Publishing landed in npm 11.5.1 and setup-node ships 10.x.
-      # `corepack prepare --activate` printed success and left 10.9.8 in place,
-      # so install it outright, and fail here rather than in a publish whose
-      # 404 says nothing about the cause.
-      - name: Get an npm that can publish over OIDC
-        run: |
-          v="$(npm --version)"
-          if [ "$(printf '%s\n11.5.1\n' "$v" | sort -V | head -1)" != "11.5.1" ]; then
-            npm install -g npm@12.2.3
-            v="$(npm --version)"
-          fi
-          echo "npm $v"
-          [ "$(printf '%s\n11.5.1\n' "$v" | sort -V | head -1)" = "11.5.1" ] || {
-            echo "npm $v predates Trusted Publishing" >&2; exit 1; }
 
       - name: Verify release tag matches package.json version
         run: |
@@ -59,31 +41,82 @@ jobs:
             echo "published=false" >> "$GITHUB_OUTPUT"
           fi
 
-      # The product docs bundle lives only in S3: nothing serves it, and the
-      # CDN in front of that bucket caches for a day, so the release reads the
-      # key directly like every other consumer. github-mcp-release is a role
-      # that can do this and nothing else (infra live/aws/iam-github-oidc).
-      - name: Assume the docs-bundle role
-        if: steps.npm.outputs.published == 'false'
-        uses: aws-actions/configure-aws-credentials@7474bc4690e29a8392af63c5b98e7449536d5c3a # v4.3.1
+  # The product docs bundle lives only in S3: nothing serves it, and the CDN in
+  # front of that bucket caches for a day, so the release reads the key directly
+  # like every other consumer.
+  docs:
+    needs: check
+    if: needs.check.outputs.published == 'false'
+    runs-on: ubuntu-latest
+    permissions:
+      id-token: write   # OIDC for the AWS role that reads the docs bundle
+    steps:
+      - uses: aws-actions/configure-aws-credentials@7474bc4690e29a8392af63c5b98e7449536d5c3a # v4.3.1
         with:
           role-to-assume: ${{ secrets.AWS_ROLE_ARN }}
           aws-region: ${{ env.AWS_REGION }}
+      - run: aws s3 cp s3://mz-prod-docs-assets/export/mcp.json bundle.json
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: bundle
+          path: bundle.json
+          if-no-files-found: error
+          retention-days: 1
+
+  build:
+    needs: docs
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: 22
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with:
+          name: bundle
+          path: ${{ runner.temp }}
 
       - name: Build docs and hosted tools
-        if: steps.npm.outputs.published == 'false'
-        run: make build DOCS_BUNDLE_CMD="aws s3 cp s3://mz-prod-docs-assets/export/mcp.json -"
+        run: make build DOCS_BUNDLE_CMD="cat $RUNNER_TEMP/bundle.json"
 
       - name: Compare the CLI checksums with the pinned release
-        if: steps.npm.outputs.published == 'false'
         env:
           GITHUB_TOKEN: ${{ github.token }}
         run: make checksums
 
       # The CLI-backed smokes skip on a runner with no mockzilla; the rest run.
       - name: Smoke
-        if: steps.npm.outputs.published == 'false'
         run: make smoke
 
-      - if: steps.npm.outputs.published == 'false'
-        run: npm publish --provenance --access public
+      - name: Pack
+        run: |
+          mkdir "$RUNNER_TEMP/package"
+          npm pack --pack-destination "$RUNNER_TEMP/package"
+
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: package
+          path: ${{ runner.temp }}/package/*.tgz
+          if-no-files-found: error
+
+  publish:
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      id-token: write   # OIDC for npm Trusted Publishing
+    steps:
+      # Trusted Publishing needs npm 11.5.1, which Node 24 ships.
+      # No registry-url on purpose. It writes an .npmrc with
+      # _authToken=XXXXX-XXXXX-XXXXX-XXXXX, setup-node's dummy when no
+      # NODE_AUTH_TOKEN is set, and npm then publishes with that instead of
+      # OIDC. The registry answers a bad credential with 404, not 403.
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: 24
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with:
+          name: package
+          path: package
+      - run: npm publish ./package/*.tgz --provenance --access public
