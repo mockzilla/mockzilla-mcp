@@ -374,7 +374,7 @@ One-time setup:
 
 ### From GitHub Actions
 
-Publishing a GitHub release whose tag matches `package.json` runs `.github/workflows/publish.yml`, which builds the docs, runs the smoke tests and publishes to npm with provenance. It skips a version npm already has, so it is safe to run after `make publish`.
+Publishing a GitHub release whose tag matches `package.json` runs `.github/workflows/publish.yml`, which fetches the docs bundle, builds the docs, runs the smoke tests, packs the tarball and publishes it to npm with provenance. Each of these is a job of its own, and only the last one can publish. It skips a version npm already has, so it is safe to run after `make publish`.
 
 Two things have to be set up for it, both one-time:
 
