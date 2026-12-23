@@ -3,7 +3,7 @@
 // Skips when no mockzilla CLI is available. Run via `node scripts/mock-endpoint-smoke.mjs`.
 
 import { spawn } from "node:child_process";
-import { mkdir, mkdtemp, writeFile } from "node:fs/promises";
+import { mkdir, mkdtemp, readdir, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
 
@@ -15,6 +15,16 @@ await writeFile(path.join(legacy, "index.json"), JSON.stringify({ from: "static"
 const bridge = startBridge();
 try {
   await bridge.call("initialize", { protocolVersion: "2025-06-18" });
+
+  for (const bad of ["/../../outside", "/foo/../../../../../outside", "/foo/./bar", "/..\\..\\outside"]) {
+    const res = await bridge.call("tools/call", {
+      name: "mock_endpoint",
+      arguments: { path: bad, response: {} },
+    });
+    check(/`path` must not hold/.test(res.result?.content[0].text), `mock_endpoint refuses ${bad}`);
+  }
+  check((await readdir(home)).join() === ".cache", "a refused path writes no file");
+
   const cli = parse(await bridge.call("tools/call", { name: "check_cli", arguments: {} }));
   if (!cli.installed) {
     console.log("mock-endpoint-smoke: skipped, no mockzilla CLI on this machine");

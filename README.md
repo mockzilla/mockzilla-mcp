@@ -160,7 +160,7 @@ These tools are always available and never leave the user's machine.
   Resolve Mockzilla on this machine: system `PATH` -> bridge cache -> `go run` invocation. Returns install options if nothing matches.
 
 - **`install_cli`**
-  Install Mockzilla into `~/.cache/mockzilla-mcp/`. Methods: `download` (prebuilt from GitHub releases, default), `go-install`, `go-run`. Never touches system `PATH`.
+  Install Mockzilla into `~/.cache/mockzilla-mcp/`. Methods: `download` (prebuilt from GitHub releases, default), `go-install`, `go-run`. A download is installed only when its sha256 is the one shipped with the bridge, or the one GitHub lists when `MOCKZILLA_BIN_VERSION` names another version. Never touches system `PATH`.
 
 - **`bridge_status`**
   Report the bridge's version, check npm for newer publishes, and surface upgrade steps.
@@ -320,7 +320,7 @@ npx clear-npx-cache @mockzilla/mcp
 
 and restart your MCP client.
 
-The Mockzilla CLI version is pinned by the bridge (via `MOCKZILLA_VERSION` in `lib/install.js`). Updating the bridge updates the pin; the next `install_cli` call brings the CLI itself up to date.
+The Mockzilla CLI version is pinned by the bridge (via `PINNED_VERSION` in `lib/install.js`). Updating the bridge updates the pin; the next `install_cli` call brings the CLI itself up to date.
 
 ## Development
 
@@ -343,7 +343,8 @@ To release by hand instead:
 
    This will:
    - Build `docs/` and `hosted-tools.json` from the published docs bundle, plus the engine docs at the pinned CLI version. Maintainers only: it needs `DOCS_BUNDLE_CMD` in `local.mk`.
-   - Run the smoke tests: the stdio round-trip, login against a fake OAuth server, the docs tools, `mock_endpoint` against the real CLI, and the behavior checks that each tool reports only what the server really does (CLI-dependent ones skip when no CLI is installed).
+   - Compare the CLI checksums in `lib/install.js` with the pinned release.
+   - Run the smoke tests: the stdio round-trip, login against a fake OAuth server, the download check and program calls, the docs tools, `mock_endpoint` against the real CLI, and the behavior checks that each tool reports only what the server really does (CLI-dependent ones skip when no CLI is installed).
    - `npm publish` the new tarball.
    - Mirror the version into `server.json`.
    - Log `mcp-publisher` in with the GitHub token from Keychain (see below).

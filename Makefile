@@ -1,18 +1,19 @@
 # mockzilla-mcp — pure JS. The only build step is the docs. Targets are thin
 # wrappers around node/npm so common dev actions have one canonical command.
 
-.PHONY: help build build-local smoke start clean publish-dry publish publish-mcp publish-all login-mcp sync-server-json version
+.PHONY: help build build-local checksums smoke start clean publish-dry publish publish-mcp publish-all login-mcp sync-server-json version
 
 help:
 	@echo "Targets:"
 	@echo "  build           Build docs/ and hosted-tools.json from the published bundle and the pinned engine docs"
 	@echo "  build-local     Build from a bundle already saved at .docs-platform.json"
-	@echo "  smoke           Run every smoke test: stdio round-trip, login, docs, mock_endpoint, behavior, history and replay"
+	@echo "  smoke           Run every smoke test: stdio round-trip, login, install, docs, mock_endpoint, behavior, history and replay"
+	@echo "  checksums       Compare the CLI checksums in lib/install.js with the pinned release"
 	@echo "  start           Run the bridge against stdio (node bin/cli.js)"
 	@echo "  version         Print bridge version from package.json"
 	@echo "  clean           Remove install_cli cache (~/.cache/mockzilla-mcp)"
 	@echo "  publish-dry     npm pack to inspect the tarball without publishing"
-	@echo "  publish         Build, smoke-test, then npm publish (uses package.json version)"
+	@echo "  publish         Build, check the CLI checksums, smoke-test, then npm publish (uses package.json version)"
 	@echo "  publish-mcp     Sync server.json then mcp-publisher publish"
 	@echo "  publish-all     publish + publish-mcp (do this every release)"
 	@echo "  login-mcp       Log mcp-publisher in with the GitHub token from Keychain"
@@ -20,11 +21,15 @@ help:
 smoke:
 	node scripts/smoke.mjs
 	node scripts/login-smoke.mjs
+	node scripts/install-smoke.mjs
 	node scripts/docs-smoke.mjs
 	node scripts/mock-endpoint-smoke.mjs
 	node scripts/behavior-smoke.mjs
 	node scripts/history-replay-smoke.mjs
 	node scripts/github-smoke.mjs
+
+checksums:
+	node scripts/checksums.mjs
 
 start:
 	node bin/cli.js
@@ -57,7 +62,7 @@ sync-server-json:
 
 # Build first so the tarball carries today's docs, and gate on a green smoke test
 # so a broken bridge can't reach the registry.
-publish: build smoke
+publish: build checksums smoke
 	npm publish
 
 publish-mcp: sync-server-json login-mcp

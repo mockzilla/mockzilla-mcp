@@ -25,7 +25,7 @@ lib/version.js Bridge version + npm registry update check (bridge_status).
 lib/auth.js    Hosted-plane login: OAuth in the browser, saved tokens, refresh.
 lib/proxy.js   Hosted-plane forwarding with the saved login or MOCKZILLA_TOKEN.
 lib/hosted.js  Hosted tool definitions packed at build, listed before login.
-lib/util.js    Tiny shared helpers (shellEscape).
+lib/util.js    Tiny shared helpers.
 ```
 
 `bin/cli.js` is the only file the npm bin entry runs. It owns the
@@ -276,9 +276,10 @@ Two version axes, deliberately separate:
 
 - **Bridge version** in `package.json`. This is what users get from
   `npx @mockzilla/mcp@latest`. Bump on every published change.
-- **Mockzilla CLI pin** as `MOCKZILLA_VERSION` in `lib/install.js`.
+- **Mockzilla CLI pin** as `PINNED_VERSION` in `lib/install.js`.
   Bump when the bridge starts depending on a newer CLI flag or
-  subcommand. Users can override at runtime with `MOCKZILLA_BIN_VERSION`.
+  subcommand, and `PINNED_SHA256` with it: `make checksums` prints the
+  sums of the release when they differ, and a release stops on it. Users can override at runtime with `MOCKZILLA_BIN_VERSION`.
 
 The `bridge_status` tool (`lib/version.js`) reads the bridge version
 from `package.json` and compares against `https://registry.npmjs.org/@mockzilla/mcp/latest`.

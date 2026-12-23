@@ -3,7 +3,7 @@
 // Run via `node scripts/history-replay-smoke.mjs`.
 
 import { spawn } from "node:child_process";
-import { mkdir, mkdtemp, writeFile } from "node:fs/promises";
+import { mkdir, mkdtemp, stat, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
 
@@ -28,6 +28,30 @@ await writeFile(path.join(root, "services", "shop", "openapi.yml"), SPEC);
 const bridge = startBridge();
 try {
   await bridge.call("initialize", { protocolVersion: "2025-06-18" });
+
+  const mocks = path.join(home, ".cache", "mockzilla-mcp", "mocks");
+  await mkdir(path.join(mocks, "services", "shop"), { recursive: true });
+  for (const service of ["..", ".", "shop/../..", "..\\.."]) {
+    const res = await bridge.call("tools/call", {
+      name: "setup_replay",
+      arguments: { service, endpoints: [{ path: "/pets" }] },
+    });
+    check(/`service` must not hold/.test(res.result?.content[0].text), `setup_replay refuses service ${service}`);
+  }
+  for (const dir of [mocks, path.join(mocks, "services")]) {
+    check(!(await stat(path.join(dir, "config.yml")).catch(() => null)), `nothing is written to ${dir}`);
+  }
+
+  const text = 'https://api.example.com # "x"\ncache: {}';
+  const oneLine = parse(
+    await bridge.call("tools/call", {
+      name: "setup_replay",
+      arguments: { service: "shop", dir: root, upstream_url: text, endpoints: [{ path: `/${text}` }] },
+    }),
+  ).config_yaml.split("\n");
+  check(oneLine.includes(`  url: ${JSON.stringify(text)}`), "the upstream url is one quoted YAML string");
+  check(oneLine.includes(`    ${JSON.stringify(`/${text}`)}:`), "a path with a line break stays one YAML key");
+
   const cli = parse(await bridge.call("tools/call", { name: "check_cli", arguments: {} }));
   if (!cli.installed) {
     console.log("history-replay-smoke: skipped, no mockzilla CLI on this machine");
