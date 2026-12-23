@@ -14,12 +14,12 @@ jobs:
       contents: read
       id-token: write   # OIDC twice over: npm Trusted Publishing, and the AWS role that reads the docs bundle
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
       # No registry-url on purpose. It writes an .npmrc with
       # _authToken=XXXXX-XXXXX-XXXXX-XXXXX, setup-node's dummy when no
       # NODE_AUTH_TOKEN is set, and npm then publishes with that instead of
       # OIDC. The registry answers a bad credential with 404, not 403.
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
         with:
           node-version: 22
 
@@ -31,7 +31,7 @@ jobs:
         run: |
           v="$(npm --version)"
           if [ "$(printf '%s\n11.5.1\n' "$v" | sort -V | head -1)" != "11.5.1" ]; then
-            npm install -g npm@latest
+            npm install -g npm@12.2.3
             v="$(npm --version)"
           fi
           echo "npm $v"
@@ -65,7 +65,7 @@ jobs:
       # that can do this and nothing else (infra live/aws/iam-github-oidc).
       - name: Assume the docs-bundle role
         if: steps.npm.outputs.published == 'false'
-        uses: aws-actions/configure-aws-credentials@v4
+        uses: aws-actions/configure-aws-credentials@7474bc4690e29a8392af63c5b98e7449536d5c3a # v4.3.1
         with:
           role-to-assume: ${{ secrets.AWS_ROLE_ARN }}
           aws-region: ${{ env.AWS_REGION }}
