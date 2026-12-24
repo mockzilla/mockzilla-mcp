@@ -41,9 +41,7 @@ jobs:
             echo "published=false" >> "$GITHUB_OUTPUT"
           fi
 
-  # The product docs bundle lives only in S3: nothing serves it, and the CDN in
-  # front of that bucket caches for a day, so the release reads the key directly
-  # like every other consumer.
+  # Publish the docs before the release: this job reads what is published.
   docs:
     needs: check
     if: needs.check.outputs.published == 'false'
@@ -57,10 +55,10 @@ jobs:
           aws-region: ${{ env.AWS_REGION }}
       - name: Fetch the docs bundle
         env:
-          DOCS_BUNDLE_URI: ${{ vars.DOCS_BUNDLE_URI }}
+          DOCS_BUNDLE_URI: ${{ secrets.DOCS_BUNDLE_URI }}
         run: |
           if [ -z "$DOCS_BUNDLE_URI" ]; then
-            echo "::error::The repository variable DOCS_BUNDLE_URI is not set. It holds the address of the docs bundle."
+            echo "::error::The repository secret DOCS_BUNDLE_URI is not set. It holds the address of the docs bundle."
             exit 1
           fi
           aws s3 cp "$DOCS_BUNDLE_URI" bundle.json --only-show-errors
