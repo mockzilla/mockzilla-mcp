@@ -55,7 +55,15 @@ jobs:
         with:
           role-to-assume: ${{ secrets.AWS_ROLE_ARN }}
           aws-region: ${{ env.AWS_REGION }}
-      - run: aws s3 cp s3://mz-prod-docs-assets/export/mcp.json bundle.json
+      - name: Fetch the docs bundle
+        env:
+          DOCS_BUNDLE_URI: ${{ vars.DOCS_BUNDLE_URI }}
+        run: |
+          if [ -z "$DOCS_BUNDLE_URI" ]; then
+            echo "::error::The repository variable DOCS_BUNDLE_URI is not set. It holds the address of the docs bundle."
+            exit 1
+          fi
+          aws s3 cp "$DOCS_BUNDLE_URI" bundle.json --only-show-errors
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
           name: bundle
