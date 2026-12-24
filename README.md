@@ -379,7 +379,7 @@ Publishing a GitHub release whose tag matches `package.json` runs `.github/workf
 Two things have to be set up for it, both one-time:
 
 - **npm Trusted Publishing.** On npmjs.com, under the package's settings, add a trusted publisher: repository `mockzilla/mockzilla-mcp`, workflow `publish.yml`. No token is stored anywhere.
-- **`AWS_ROLE_ARN` repository secret**, set to the `github_mcp_release_role_arn` output of infra's `live/aws/iam-github-oidc`. The docs bundle is only in S3 - nothing serves it, and the CDN in front of that bucket caches for a day - so the release assumes a role that can read that one key.
+- **Repository secrets.** Set `AWS_ROLE_ARN` and `DOCS_BUNDLE_URI`.
 
 `.github/workflows/publish-mcp.yml` starts on the same release and covers the other registry. It skips versions the MCP registry already has, waits up to 20 minutes for the version to appear on npm, then publishes `server.json` using GitHub OIDC, so no token is needed. It can still be started by hand from the Actions tab.
 
